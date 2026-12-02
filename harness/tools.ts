@@ -95,6 +95,18 @@ export const tools = {
   }),
 };
 
+// Real tools take time (network, databases, email providers). We fake that with
+// a random 0.5–1.5s sleep so the step timeline in the inspector looks realistic.
+// Only the top-level tools use it: calls made from INSIDE the sandbox (sandboxApi)
+// stay instant, because the whole program shares one 2s sandbox timeout.
+const MIN_DELAY_MS = 500;
+const MAX_DELAY_MS = 1500;
+
+function mockAsyncDelay() {
+  const ms = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 // ── The harness-owned executor ──────────────────────────────────────────────
 //
 // `runCode` is mediated: it never runs in the host process, only in the sandbox.
@@ -107,14 +119,19 @@ export async function runTool(
     case "runCode":
       return runInSandbox(String(args.code ?? ""), sandboxApi);
     case "getCharges":
+      await mockAsyncDelay();
       return { charges: CHARGES[String(args.customerId)] ?? [] };
     case "searchKnowledgeBase":
+      await mockAsyncDelay();
       return { articles: searchKB(String(args.query ?? "")) };
     case "classifyItem":
+      await mockAsyncDelay();
       return { ok: true, itemId: args.itemId, category: args.category };
     case "draftReply":
+      await mockAsyncDelay();
       return { ok: true, draftId: `draft-${args.itemId}` };
     case "sendReply":
+      await mockAsyncDelay();
       return { sent: true, itemId: args.itemId, draftId: args.draftId };
     case "issueRefund":
       return {
