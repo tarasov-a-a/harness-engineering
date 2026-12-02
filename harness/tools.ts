@@ -38,6 +38,16 @@ const KNOWLEDGE_BASE: Record<string, string> = {
     "Team plans are $20/seat/mo with a volume discount at 25+ seats. For 50+ seats, send the pricing PDF.",
 };
 
+// Real tools take time (network, databases, email providers). We fake that with
+// a random 0.5–1.5s sleep so the step timeline in the inspector looks realistic.
+const MIN_DELAY_MS = 500;
+const MAX_DELAY_MS = 1500;
+
+function mockAsyncDelay() {
+  const ms = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 // The harness-owned executor. No sandbox or approval gate yet, but now that
 // each call runs inside a DBOS step, a finished side effect such as `sendReply`
 // is checkpointed and never repeated after a crash.
@@ -47,6 +57,7 @@ export async function runTool(
 ): Promise<Record<string, unknown>> {
   switch (name) {
     case "searchKnowledgeBase": {
+      await mockAsyncDelay();
       const query = String(args.query ?? "").toLowerCase();
       const hits = Object.entries(KNOWLEDGE_BASE)
         .filter(([key]) => query.includes(key))
@@ -54,10 +65,13 @@ export async function runTool(
       return { articles: hits.length ? hits : ["No exact match — use your judgment."] };
     }
     case "classifyItem":
+      await mockAsyncDelay();
       return { ok: true, itemId: args.itemId, category: args.category };
     case "draftReply":
+      await mockAsyncDelay();
       return { ok: true, draftId: `draft-${args.itemId}` };
     case "sendReply":
+      await mockAsyncDelay();
       return { sent: true, itemId: args.itemId, draftId: args.draftId };
     default:
       throw new Error(`unknown tool: ${name}`);

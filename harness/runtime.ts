@@ -96,6 +96,10 @@ async function agentWorkflow(input: string): Promise<string> {
   let step = 0;
   let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
+    await DBOS.runStep(
+      () => emit({ type: EventType.Log, level: "info", message: `Current step: ${step}` }),
+      { name: `step-${step}` },
+    );
     const turn = await DBOS.runStep(() => modelTurn(workflowId, messages), {
       name: `model-${step}`,
     });
