@@ -91,6 +91,11 @@ async function agentWorkflow(input: string): Promise<string> {
   let step = 0;
   let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
+    await DBOS.runStep(
+      () => emit({ type: EventType.Log, level: "info", message: `Current step: ${step}` }),
+      { name: `step-${step}` },
+    );
+
     // 1. Compact: while the recent window is over budget, peel the oldest turns
     //    into the running summary (keeping at least the last turn verbatim).
     if (estimateTokens(turns.flat()) > MAX_CONTEXT_TOKENS) {
