@@ -34,6 +34,7 @@ export async function runAgent(opts: { input: string; emit: Emit }): Promise<voi
   // THE LOOP. We drive it ourselves — each pass is exactly one model turn,
   // because streamText does a single generation by default.
   let step = 0;
+  let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
     const result = streamText({ model, messages, tools });
 
@@ -67,6 +68,11 @@ export async function runAgent(opts: { input: string; emit: Emit }): Promise<voi
       }
     }
 
+    // `result.usage` is a promise: it resolves once the stream has finished.
+    const { totalTokens } = await result.usage;
+    tokensUsed += totalTokens ?? 0;
+    const usageMessage = `Used: ${totalTokens} tokens this step, ${tokensUsed} total.`;
+
     // Append the model's message(s) — including any tool results — to history.
     messages.push(...(await result.response).messages);
 
@@ -76,8 +82,12 @@ export async function runAgent(opts: { input: string; emit: Emit }): Promise<voi
       const text = await result.text;
       emit({ type: EventType.ModelCompleted, workflowId, text });
       emit({ type: EventType.WorkflowCompleted, workflowId, output: text });
+
+      emit({ type: EventType.Log, level: "info", message: usageMessage });
       return;
     }
+
+    emit({ type: EventType.Log, level: "info", message: usageMessage });
 
     step++;
   }
