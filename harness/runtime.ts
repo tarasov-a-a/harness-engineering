@@ -11,7 +11,12 @@ import { SYSTEM_PROMPT } from "./system-prompt";
 const MAX_STEPS = 10;
 
 type ToolCall = { toolCallId: string; toolName: string; input: Record<string, unknown> };
-type Turn = { text: string; toolCalls: ToolCall[]; responseMessages: ModelMessage[] };
+type Turn = {
+  text: string;
+  toolCalls: ToolCall[];
+  responseMessages: ModelMessage[];
+  totalTokens: number;
+};
 
 // One model turn: stream the tokens out as events, then return the assistant's
 // message(s) and any tool calls. We run this as a DBOS step, so a completed turn
@@ -34,6 +39,8 @@ async function modelTurn(workflowId: string, messages: ModelMessage[]): Promise<
       input: c.input as Record<string, unknown>,
     })),
     responseMessages: (await result.response).messages,
+    // `result.usage` is a promise: it resolves once the stream has finished.
+    totalTokens: (await result.usage).totalTokens ?? 0,
   };
 }
 
@@ -87,11 +94,15 @@ async function agentWorkflow(input: string): Promise<string> {
   ];
 
   let step = 0;
+  let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
     const turn = await DBOS.runStep(() => modelTurn(workflowId, messages), {
       name: `model-${step}`,
     });
     messages.push(...turn.responseMessages);
+
+    tokensUsed += turn.totalTokens;
+    const usageMessage = `Used: ${turn.totalTokens} tokens this step, ${tokensUsed} total.`;
 
     if (turn.toolCalls.length === 0) {
       await DBOS.runStep(
@@ -101,6 +112,10 @@ async function agentWorkflow(input: string): Promise<string> {
       await DBOS.runStep(
         () => emit({ type: EventType.WorkflowCompleted, workflowId, output: turn.text }),
         { name: "completed" },
+      );
+      await DBOS.runStep(
+        () => emit({ type: EventType.Log, level: "info", message: usageMessage }),
+        { name: `usage-${step}` },
       );
       return turn.text;
     }
@@ -122,6 +137,11 @@ async function agentWorkflow(input: string): Promise<string> {
         ],
       });
     }
+
+    await DBOS.runStep(
+      () => emit({ type: EventType.Log, level: "info", message: usageMessage }),
+      { name: `usage-${step}` },
+    );
 
     step++;
   }
