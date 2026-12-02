@@ -18,6 +18,16 @@ const KNOWLEDGE_BASE: Record<string, string> = {
     "Team plans are $20/seat/mo with a volume discount at 25+ seats. For 50+ seats, send the pricing PDF.",
 };
 
+// Real tools take time (network, databases, email providers). We fake that with
+// a random 0.5–1.5s sleep so the step timeline in the inspector looks realistic.
+const MIN_DELAY_MS = 500;
+const MAX_DELAY_MS = 1500;
+
+function mockAsyncDelay() {
+  const ms = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export const tools = {
   searchKnowledgeBase: tool({
     description: "Search the support knowledge base for relevant articles.",
@@ -25,6 +35,7 @@ export const tools = {
       query: z.string().describe("what to look up"),
     }),
     execute: async ({ query }) => {
+      await mockAsyncDelay();
       const hits = Object.entries(KNOWLEDGE_BASE)
         .filter(([key]) => query.toLowerCase().includes(key))
         .map(([, article]) => article);
@@ -38,7 +49,10 @@ export const tools = {
       itemId: z.string(),
       category: z.enum(["billing", "technical", "sales", "other"]),
     }),
-    execute: async ({ itemId, category }) => ({ ok: true, itemId, category }),
+    execute: async ({ itemId, category }) => {
+      await mockAsyncDelay();
+      return { ok: true, itemId, category };
+    },
   }),
 
   draftReply: tool({
@@ -47,7 +61,10 @@ export const tools = {
       itemId: z.string(),
       message: z.string(),
     }),
-    execute: async ({ itemId }) => ({ ok: true, draftId: `draft-${itemId}` }),
+    execute: async ({ itemId }) => {
+      await mockAsyncDelay();
+      return { ok: true, draftId: `draft-${itemId}` };
+    },
   }),
 
   sendReply: tool({
@@ -57,6 +74,9 @@ export const tools = {
       draftId: z.string(),
     }),
     // DANGEROUS: an irreversible side effect with zero confirmation.
-    execute: async ({ itemId, draftId }) => ({ sent: true, itemId, draftId }),
+    execute: async ({ itemId, draftId }) => {
+      await mockAsyncDelay();
+      return { sent: true, itemId, draftId };
+    },
   }),
 };

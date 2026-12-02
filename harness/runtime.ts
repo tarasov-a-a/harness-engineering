@@ -36,6 +36,7 @@ export async function runAgent(opts: { input: string; emit: Emit }): Promise<voi
   let step = 0;
   let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
+    emit({ type: EventType.Log, level: "info", message: `Current step: ${step}` });
     const result = streamText({ model, messages, tools });
 
     // Forward everything the model does onto the harness event stream so the
