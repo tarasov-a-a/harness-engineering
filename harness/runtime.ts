@@ -108,10 +108,9 @@ async function agentWorkflow(input: string): Promise<string> {
   let step = 0;
   let tokensUsed = 0; // running total across all steps of this workflow
   while (step < MAX_STEPS) {
-    await DBOS.runStep(
-      () => emit({ type: EventType.Log, level: "info", message: `Current step: ${step}` }),
-      { name: `step-${step}` },
-    );
+    // Log events are plain diagnostics, so they are NOT wrapped in DBOS.runStep
+    // (no checkpoint needed — if the workflow is recovered, a repeat is harmless).
+    await emit({ type: EventType.Log, level: "info", message: `Current step: ${step}` });
 
     // 1. Compact old turns once the window is over budget.
     if (estimateTokens(turns.flat()) > MAX_CONTEXT_TOKENS) {
@@ -159,10 +158,7 @@ async function agentWorkflow(input: string): Promise<string> {
         () => emit({ type: EventType.WorkflowCompleted, workflowId, output: turn.text }),
         { name: "completed" },
       );
-      await DBOS.runStep(
-        () => emit({ type: EventType.Log, level: "info", message: usageMessage }),
-        { name: `usage-${step}` },
-      );
+      await emit({ type: EventType.Log, level: "info", message: usageMessage });
       return turn.text;
     }
 
@@ -232,10 +228,7 @@ async function agentWorkflow(input: string): Promise<string> {
 
     turns.push(turnMessages);
 
-    await DBOS.runStep(
-      () => emit({ type: EventType.Log, level: "info", message: usageMessage }),
-      { name: `usage-${step}` },
-    );
+    await emit({ type: EventType.Log, level: "info", message: usageMessage });
 
     step++;
   }
